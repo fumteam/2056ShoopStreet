@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Racine Comp Suite — FUM</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#171b24;--paper:#ffffff;--panel:#f7f6f1;--line:#e4e2da;--muted:#6c7280;
+    --red:#d23b32;--green:#178a4d;--gold:#e8a317;--gold-deep:#a9740a;
+    --navy:#27407a;--navy-soft:#e8edf7;--pos:#157a43;--neg:#c4392f;--rental:#7c3aed;--rental-soft:#efeafe;
+    --sans:'Inter',system-ui,sans-serif;--disp:'Space Grotesk',var(--sans);--mono:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{font-family:var(--sans);color:var(--ink);background:var(--panel);display:flex;flex-direction:column;height:100vh;overflow:hidden;-webkit-font-smoothing:antialiased;}
+
+  header{flex:0 0 auto;background:var(--paper);border-bottom:1px solid var(--line);padding:12px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+  .brand{display:flex;flex-direction:column;line-height:1.05;}
+  .brand .kicker{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:3px;}
+  .brand h1{font-family:var(--disp);font-weight:700;font-size:19px;margin:0;letter-spacing:-.01em;}
+  .tabs{display:inline-flex;border:1px solid var(--navy);border-radius:9px;overflow:hidden;margin-left:6px;}
+  .tabs button{font-family:var(--mono);font-size:12px;border:none;background:var(--paper);color:var(--navy);padding:8px 16px;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:6px;}
+  .tabs button.on{background:var(--navy);color:#fff;}
+  .subjchip{margin-left:auto;font-family:var(--mono);font-size:11px;background:var(--navy-soft);border:1px solid #c6d2ea;color:var(--navy);border-radius:999px;padding:6px 13px;white-space:nowrap;}
+
+  .viewport{flex:1 1 auto;position:relative;min-height:0;}
+  .view{position:absolute;inset:0;display:none;}
+  .view.active{display:block;}
+  #view-map.active{display:flex;}
+
+  /* ---------- MAP VIEW ---------- */
+  #view-map{height:100%;}
+  .map-wrap{flex:1 1 auto;display:flex;width:100%;min-height:0;}
+  #map{flex:1 1 auto;min-width:0;background:#eef0ee;}
+  aside{flex:0 0 372px;width:372px;background:var(--paper);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;}
+  .panel-top{padding:13px 16px 9px;border-bottom:1px solid var(--line);}
+  .toolbar{display:flex;gap:6px;flex-wrap:wrap;}
+  .toggle{font-family:var(--mono);font-size:11px;cursor:pointer;user-select:none;border:1px solid var(--line);background:var(--paper);border-radius:7px;padding:6px 9px;display:inline-flex;align-items:center;gap:6px;color:var(--ink);transition:opacity .12s,border-color .12s;}
+  .toggle .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;}
+  .toggle.red .dot{background:var(--red);}
+  .toggle.green .dot{background:var(--green);}
+  .toggle.navy .dot{background:var(--navy);border-radius:2px;transform:rotate(45deg);}
+  .toggle.gold .dot{background:var(--gold);border-radius:2px;}
+  .toggle.off{opacity:.4;background:var(--panel);text-decoration:line-through;}
+  .toggle:hover{border-color:#cfccc2;}
+  .fitbtn{margin-left:auto;font-family:var(--mono);font-size:11px;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:7px;padding:6px 11px;}
+  .list{flex:1 1 auto;overflow-y:auto;padding-bottom:24px;}
+
+  .valbox{margin:12px 12px 4px;border:1px solid var(--navy);border-radius:12px;background:var(--navy-soft);overflow:hidden;}
+  .valbox h2{font-family:var(--disp);font-size:13px;margin:0;padding:10px 13px;background:var(--navy);color:#fff;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .valbox h2 .sub{font-family:var(--mono);font-size:10px;opacity:.85;font-weight:500;}
+  .valbox .vb-body{padding:11px 13px 13px;}
+  .subj-line{font-family:var(--mono);font-size:11px;color:#33405c;margin-bottom:10px;line-height:1.5;}
+  .subj-line b{color:var(--navy);}
+  .valgrid{display:flex;flex-direction:column;gap:7px;}
+  .valrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+  .valrow .meth{font-size:11px;color:#33405c;}
+  .valrow .meth small{display:block;color:var(--muted);font-size:9.5px;font-family:var(--mono);}
+  .valrow .fig{font-family:var(--mono);font-weight:600;font-size:13px;text-align:right;white-space:nowrap;}
+  .valrow .fig .ps{display:block;font-size:10px;color:var(--muted);font-weight:500;}
+  .valrow.hero .fig{color:var(--navy);font-size:15px;}
+  .vb-note{margin-top:10px;font-size:10px;line-height:1.45;color:#5a6275;border-top:1px solid #cdd6ea;padding-top:8px;}
+  .hoodbox{margin-top:11px;border:1px solid var(--green);border-radius:9px;background:#eef6f0;padding:9px 11px;}
+  .hood-h{font-family:var(--disp);font-weight:600;font-size:11.5px;color:#0f6e3c;margin-bottom:7px;display:flex;justify-content:space-between;align-items:baseline;}
+  .hood-h span{font-family:var(--mono);font-size:9.5px;color:#3f7a59;font-weight:500;}
+  .valrow.hood .fig{color:#0f6e3c;}
+  .hood-note{margin-top:8px;font-size:9.5px;line-height:1.45;color:#41614f;border-top:1px solid #c4ddcd;padding-top:7px;}
+
+  .grouphdr{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:14px 16px 6px;display:flex;align-items:center;gap:8px;}
+  .grouphdr .bar{width:18px;height:3px;border-radius:2px;}
+  .grouphdr.a .bar{background:var(--red);}
+  .grouphdr.b .bar{background:var(--green);}
+  .card{position:relative;margin:0 12px 9px;border:1px solid var(--line);border-radius:11px;background:var(--paper);padding:11px 13px 11px 16px;cursor:pointer;overflow:hidden;transition:border-color .12s,box-shadow .12s,transform .06s;}
+  .card:hover{border-color:#cdcabf;box-shadow:0 4px 14px rgba(20,24,34,.07);}
+  .card:active{transform:translateY(1px);}
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;}
+  .card.a::before{background:var(--red);}.card.b::before{background:var(--green);}
+  .card.dim{opacity:.4;}
+  .card.ingrid{box-shadow:inset 0 0 0 1.5px var(--navy);}
+  .card-head{display:flex;align-items:flex-start;gap:9px;margin-bottom:9px;}
+  .badge{flex:0 0 auto;width:24px;height:24px;border-radius:50%;color:#fff;font-family:var(--disp);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;}
+  .card.a .badge{background:var(--red);}.card.b .badge{background:var(--green);}
+  .addr-wrap{min-width:0;flex:1 1 auto;}
+  .addr{font-family:var(--disp);font-weight:600;font-size:14.5px;line-height:1.15;}
+  .distpill{float:right;font-family:var(--mono);font-size:10px;font-weight:600;color:var(--navy);background:var(--navy-soft);border-radius:999px;padding:2px 8px;margin-left:6px;}
+  .gridtag{display:inline-block;font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:.05em;color:var(--navy);border:1px solid var(--navy);border-radius:4px;padding:1px 4px;margin-top:4px;}
+  .cond{display:inline-block;margin-top:5px;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;}
+  .cond.flip{background:#e5f2ea;color:#0f6e3c;}.cond.upd{background:#fbeedf;color:#a8631a;}
+  .prices{display:flex;gap:14px;margin-bottom:9px;}
+  .price{display:flex;flex-direction:column;}
+  .price .lab{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);}
+  .price .val{font-family:var(--mono);font-weight:600;font-size:14px;}
+  .price .val.sell{color:var(--green);}
+  .price .ppsf{font-family:var(--mono);font-size:12px;}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 4px;border-top:1px solid var(--line);padding-top:9px;}
+  .stat{display:flex;flex-direction:column;gap:1px;}
+  .stat .lab{font-size:8.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);}
+  .stat .val{font-family:var(--mono);font-size:12px;font-weight:500;}
+  .stat .val.none{color:#b04a3f;}
+  .notes{margin-top:9px;font-size:11.5px;line-height:1.4;color:#3c4250;border-top:1px solid var(--line);padding-top:8px;}
+  .notes .lab{font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:2px;}
+
+  .pin{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));}
+  .pin svg{display:block;}
+  .subj-pin{filter:drop-shadow(0 3px 5px rgba(0,0,0,.4));}
+  .hwy-shield{background:none;border:none;}
+  .shield{font-family:var(--disp);font-weight:700;color:#fff;background:var(--gold-deep);border:2px solid #fff;border-radius:6px;padding:3px 7px;font-size:13px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.3);text-align:center;white-space:nowrap;}
+  .shield small{display:block;font-family:var(--mono);font-weight:600;font-size:7px;letter-spacing:.08em;margin-top:1px;opacity:.9;}
+  .leaflet-popup-content-wrapper{border-radius:12px;box-shadow:0 8px 28px rgba(20,24,34,.22);}
+  .leaflet-popup-content{margin:0;width:250px!important;}
+  .pop-head{padding:11px 13px;color:#fff;}
+  .pop-head.a{background:var(--red);}.pop-head.b{background:var(--green);}.pop-head.s{background:var(--navy);}
+  .pop-head .n{font-family:var(--mono);font-size:10px;opacity:.85;letter-spacing:.08em;}
+  .pop-head .a2{font-family:var(--disp);font-weight:600;font-size:15px;line-height:1.15;margin-top:2px;}
+  .pop-head .c2{font-size:10.5px;margin-top:5px;opacity:.95;}
+  .pop-body{padding:10px 13px 12px;}
+  .pop-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:1px dotted var(--line);}
+  .pop-row:last-of-type{border-bottom:none;}
+  .pop-row .k{color:var(--muted);}
+  .pop-row .v{font-family:var(--mono);font-weight:500;text-align:right;}
+  .pop-row .v.none{color:#b04a3f;}.pop-row .v.dist{color:var(--navy);font-weight:600;}
+  .pop-note{margin-top:8px;font-size:11px;line-height:1.4;color:#3c4250;background:var(--panel);border-radius:8px;padding:8px 10px;}
+  .leaflet-control-attribution{font-size:9px;}
+
+  /* ---------- GRID VIEW ---------- */
+  #view-grid{overflow-y:auto;}
+  #view-rentals{overflow-y:auto;}
+  .rmap{height:440px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#eef0ee;margin-bottom:18px;}
+  .proxbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:13px 18px;margin-bottom:18px;}
+  .proxbar label{font-family:var(--disp);font-weight:600;font-size:13px;}
+  .proxbar .in{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--rental);border-radius:8px;padding:5px 10px;background:var(--rental-soft);}
+  .proxbar .in input{font-family:var(--mono);font-size:14px;font-weight:600;border:none;background:transparent;outline:none;width:48px;text-align:right;color:var(--rental);}
+  .proxbar .in span{font-family:var(--mono);font-size:12px;color:#5b4a8a;}
+  .proxbar .rcount{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:auto;}
+  tr.excluded td{opacity:.4;}
+  td.rentlink a{color:var(--rental);text-decoration:none;font-weight:600;font-family:var(--sans);}
+  td.rentlink a:hover{text-decoration:underline;}
+  .hcard.rental{border-color:var(--rental);background:linear-gradient(180deg,var(--rental-soft),#fff);}
+  .hcard.rental .big{color:var(--rental);}
+  .tabs button.rental-on{background:var(--rental)!important;border-color:var(--rental);}
+  .gwrap{max-width:1180px;margin:0 auto;padding:22px 26px 60px;}
+  .controls{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px;}
+  .subjedit{background:linear-gradient(180deg,var(--navy-soft),#fff);border:1px solid var(--navy);border-radius:14px;padding:14px 18px;margin-bottom:16px;}
+  .se-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+  .se-head span{font-family:var(--disp);font-weight:600;font-size:14px;color:var(--navy);}
+  .se-head button{font-family:var(--mono);font-size:11px;cursor:pointer;border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:7px;padding:6px 12px;}
+  .se-fields{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:10px;}
+  .se-f{display:flex;flex-direction:column;gap:4px;}
+  .se-f label{font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:#5a6586;}
+  .se-f input{font-family:var(--mono);font-size:13px;font-weight:600;border:1px solid #c6d2ea;border-radius:7px;padding:7px 9px;background:#fff;color:var(--ink);outline:none;width:100%;}
+  .se-f input:focus{border-color:var(--navy);}
+  .se-note{margin-top:11px;font-size:10.5px;line-height:1.45;color:#4a5573;}
+  .se-note b{color:var(--navy);}
+  .ctl-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:15px;}
+  .basis{display:inline-flex;border:1px solid var(--navy);border-radius:9px;overflow:hidden;}
+  .basis button{font-family:var(--mono);font-size:12px;border:none;background:var(--paper);color:var(--navy);padding:8px 16px;cursor:pointer;font-weight:600;}
+  .basis button.on{background:var(--navy);color:#fff;}
+  .basis-note{font-size:11.5px;color:var(--muted);max-width:520px;line-height:1.4;}
+  .rates{display:grid;grid-template-columns:repeat(6,1fr);gap:11px;}
+  .rate{display:flex;flex-direction:column;gap:4px;}
+  .rate label{font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);line-height:1.2;}
+  .rate .in{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:var(--paper);}
+  .rate .in .pre{font-family:var(--mono);font-size:12px;color:var(--muted);}
+  .rate input{font-family:var(--mono);font-size:13px;font-weight:600;border:none;outline:none;width:100%;padding:7px 4px;background:transparent;color:var(--ink);}
+  .rate .hint{font-size:9px;color:#9aa0ad;font-family:var(--mono);}
+  .hero{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:18px;}
+  .hcard{flex:1 1 200px;border:1px solid var(--line);border-radius:14px;background:var(--paper);padding:15px 18px;}
+  .hcard.primary{border-color:var(--navy);background:linear-gradient(180deg,var(--navy-soft),#fff);}
+  .hcard .lab{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .hcard .big{font-family:var(--disp);font-weight:700;font-size:30px;letter-spacing:-.02em;margin-top:5px;}
+  .hcard.primary .big{color:var(--navy);}
+  .hcard .sm{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;}
+  .tablewrap{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow-x:auto;}
+  table{border-collapse:collapse;width:100%;min-width:920px;}
+  th,td{padding:9px 11px;text-align:right;font-size:12px;white-space:nowrap;}
+  thead th{font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:1.5px solid var(--line);background:var(--panel);}
+  th.addr,td.addr{text-align:left;}
+  tbody td{border-bottom:1px solid #f0eee8;font-family:var(--mono);}
+  tbody tr:hover td{background:#faf9f5;}
+  td.addr{font-family:var(--sans);font-weight:600;}
+  td.addr .d{font-family:var(--mono);font-weight:500;font-size:10px;color:var(--navy);display:block;margin-top:1px;}
+  td.sale{font-weight:600;}
+  td.pos{color:var(--pos);}td.neg{color:var(--neg);}td.zero{color:#b9bcc4;}
+  td.net{font-weight:600;border-left:1px solid var(--line);}
+  td.adj{font-weight:700;background:#f3f6fb;}
+  .rel{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:5px;vertical-align:1px;}
+  .rel.ok{background:var(--green);}.rel.mid{background:var(--gold-deep);}.rel.hi{background:var(--red);}
+  tfoot td{border-top:1.5px solid var(--line);font-family:var(--mono);font-weight:700;background:var(--panel);}
+  tfoot td.lbl{text-align:right;font-family:var(--sans);font-weight:600;color:var(--muted);font-size:11px;}
+  .legend-note{display:flex;gap:16px;flex-wrap:wrap;margin:10px 2px 0;font-size:10.5px;color:var(--muted);}
+  .legend-note span{display:inline-flex;align-items:center;gap:5px;}
+  .caveats{margin-top:20px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 20px;}
+  .caveats h3{font-family:var(--disp);font-size:13px;margin:0 0 9px;}
+  .caveats ul{margin:0;padding-left:18px;}
+  .caveats li{font-size:12px;line-height:1.55;color:#3c4250;margin-bottom:7px;}
+  .caveats b{color:var(--ink);}
+
+  @media(max-width:820px){.rates{grid-template-columns:repeat(3,1fr);}}
+  @media(max-width:760px){
+    .map-wrap{flex-direction:column;}
+    aside{flex:none;width:100%;border-right:none;border-top:1px solid var(--line);height:54%;order:2;}
+    #map{flex:none;height:46%;order:1;}
+    .subjchip{display:none;}
+    header{padding:10px 14px;gap:8px;}
+    .brand h1{font-size:16px;}
+  }
+  @media(max-width:520px){.rates{grid-template-columns:repeat(2,1fr);}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="kicker">Freedom Unleashed Movement · Comparable Sales</span>
+    <h1>Racine Comp Suite — 2056 Shoop St</h1>
+  </div>
+  <div class="tabs" id="tabs">
+    <button data-v="map" class="on">Map</button>
+    <button data-v="grid">Adjustment Grid</button>
+    <button data-v="rentals">Rentals</button>
+  </div>
+  <span class="subjchip" id="subjchip"></span>
+</header>
+
+<div class="viewport">
+  <!-- MAP VIEW -->
+  <section id="view-map" class="view active">
+    <div class="map-wrap">
+      <aside>
+        <div class="panel-top">
+          <div class="toolbar">
+            <span class="toggle navy" data-g="s"><span class="dot"></span>Subject</span>
+            <span class="toggle red" data-g="a"><span class="dot"></span>Red (1–5)</span>
+            <span class="toggle green" data-g="b"><span class="dot"></span>Green (6–13)</span>
+            <span class="toggle gold" data-g="hwy"><span class="dot"></span>Hwy 32</span>
+            <span class="fitbtn" id="fitBtn">Fit all</span>
+          </div>
+        </div>
+        <div class="list" id="list"></div>
+      </aside>
+      <div id="map"></div>
+    </div>
+  </section>
+
+  <!-- GRID VIEW -->
+  <section id="view-grid" class="view">
+    <div class="gwrap">
+      <div class="subjedit">
+        <div class="se-head"><span>Subject Property — editable</span><button id="recenterBtn">Recenter map</button></div>
+        <div class="se-fields" id="subjFields"></div>
+        <div class="se-note">Edit any field to re-run the whole tool on a new property — distances, $/sqft valuation, and the adjustment grid all update live. <b>New address?</b> Paste its latitude/longitude (or ask me to geocode it). The comps below stay fixed until you load a new set.</div>
+      </div>
+      <div class="controls">
+        <div class="ctl-top">
+          <div class="basis" id="basis">
+            <button data-b="asis" class="on">As-Is value</button>
+            <button data-b="arv">ARV (renovated)</button>
+          </div>
+          <div class="basis-note" id="basisNote"></div>
+        </div>
+        <div class="rates" id="rates"></div>
+      </div>
+      <div class="hero">
+        <div class="hcard primary"><div class="lab">Reconciled · distance-weighted</div><div class="big" id="heroWval">—</div><div class="sm" id="heroWppsf"></div></div>
+        <div class="hcard"><div class="lab">Simple average of adjusted</div><div class="big" id="heroSimple">—</div><div class="sm" id="heroSimplePpsf"></div></div>
+        <div class="hcard"><div class="lab">Adjusted range</div><div class="big" id="heroRange" style="font-size:22px;">—</div><div class="sm">low – high of adjusted prices</div></div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th class="addr">Comparable</th><th>Sale</th>
+            <th>GLA</th><th>Bsmt</th><th>Garage</th><th>Baths</th><th>Lot</th><th>Cond.</th>
+            <th>Net adj</th><th>Adj. value</th><th>Gross %</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+          <tfoot><tr><td class="lbl" colspan="9">Distance-weighted reconciled value</td><td class="adj" id="footVal">—</td><td></td></tr></tfoot>
+        </table>
+      </div>
+      <div class="legend-note">
+        <span><i class="rel ok"></i>gross adj &lt; 10% — strong</span>
+        <span><i class="rel mid"></i>10–18% — usable</span>
+        <span><i class="rel hi"></i>&gt; 18% — soft, down-weight</span>
+        <span style="color:#9aa0ad;">Positive = comp inferior (add) · Negative = comp superior (subtract)</span>
+      </div>
+      <div class="caveats"><h3>How to read this &amp; what it doesn't do</h3><ul id="caveatList"></ul></div>
+    </div>
+  </section>
+
+  <!-- RENTALS VIEW -->
+  <section id="view-rentals" class="view">
+    <div class="gwrap">
+      <div class="hero">
+        <div class="hcard rental"><div class="lab">Avg rent · within radius</div><div class="big" id="rAvg">—</div><div class="sm" id="rAvgSub"></div></div>
+        <div class="hcard"><div class="lab">Avg rent $/sqft</div><div class="big" id="rPpsf">—</div><div class="sm">across included rentals</div></div>
+        <div class="hcard"><div class="lab">Implied subject rent</div><div class="big" id="rSubj">—</div><div class="sm" id="rSubjSub"></div></div>
+      </div>
+      <div class="proxbar">
+        <label>Include rentals within</label>
+        <div class="in"><input type="number" id="rRadius" value="2" step="0.25" min="0"><span>mi of subject</span></div>
+        <span class="rcount" id="rCount"></span>
+      </div>
+      <div id="rmap" class="rmap"></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th class="addr">Rental</th><th>Rent /mo</th><th>Beds</th><th>Baths</th><th>SqFt</th><th>$/sqft</th><th>Garage</th><th>Dist</th><th class="addr">Link</th></tr></thead>
+          <tbody id="rtbody"></tbody>
+          <tfoot><tr><td class="lbl" colspan="7">Average rent · within radius</td><td class="adj" id="rFoot">—</td><td></td></tr></tfoot>
+        </table>
+      </div>
+      <div class="legend-note"><span style="color:#9aa0ad;">Dimmed rows fall outside the radius and are excluded from the average. Straight-line distances from the subject. No condition/size adjustments applied — a straight average per your request.</span></div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ================= SHARED DATA ================= */
+const subject={addr:'2056 Shoop St',lat:42.7474261,lng:-87.8059225,beds:3,bathN:1.5,tot:929,gla:929,bg:0,lot:0.13,garN:1.5};
+const comps=[
+ {n:1, group:'a', addr:'1431 Erie St',         cond:'Some Updates',    dom:2,  list:159900, sell:150000, ppsf:166, beds:2, baths:'1',   tot:902,  abv:null, bel:null, lot:0.13, gar:'2',    lat:42.739058,  lng:-87.786685,  notes:'Good curb appeal, historical brick, original character inside, kitchen is nice with the exception of counters'},
+ {n:2, group:'a', addr:'1628 Mead St',         cond:'Modern (Flipped)',dom:3,  list:168000, sell:161000, ppsf:179, beds:3, baths:'1',   tot:897,  abv:null, bel:null, lot:0.10, gar:'None', lat:42.711648,  lng:-87.7928621, notes:'Decent flip, no garage'},
+ {n:3, group:'a', addr:'614 11th St',          cond:'Modern (Flipped)',dom:5,  list:159900, sell:168000, ppsf:188, beds:3, baths:'1',   tot:892,  abv:null, bel:null, lot:0.08, gar:'1',    lat:42.7201595, lng:-87.7877541, notes:'Updated inside and out, between rental grade and flip....maybe budget flip.'},
+ {n:4, group:'a', addr:'1826 N Wisconsin St',  cond:'Modern (Flipped)',dom:64, list:194900, sell:194000, ppsf:187, beds:3, baths:'1',   tot:1039, abv:null, bel:null, lot:0.13, gar:'None', lat:42.744209,  lng:-87.7862063, notes:'Nice flip, no garage'},
+ {n:5, group:'a', addr:'1618 Grand Ave',       cond:'Modern (Flipped)',dom:12, list:233000, sell:210000, ppsf:219, beds:3, baths:'1.5', tot:957,  abv:899,  bel:58,   lot:0.11, gar:'None', lat:42.7119754, lng:-87.7883566, notes:'Really nice flip, higher end, unpaded exterior, no garage'},
+ {n:6, group:'b', addr:'1900 Arlington Ave',   cond:'Modern (Flipped)',dom:3,  list:219900, sell:220000, ppsf:198, beds:3, baths:'1',   tot:1112, abv:null, bel:null, lot:0.16, gar:'1',    lat:42.7036304, lng:-87.8022,    notes:'Brick exterior w/old awnings, interior nicey done w/excetion of quality issue in the ktichen on the backsplash and questionable color choices'},
+ {n:7, group:'b', addr:'1910 Shoop St',        cond:'Some Updates',    dom:25, list:225000, sell:221000, ppsf:195, beds:3, baths:'1',   tot:1132, abv:992,  bel:140,  lot:0.12, gar:'2',    lat:42.7451871, lng:-87.8059673, notes:'Clean exterior, mildly dated interior, older kitchen, original hardwood flooring'},
+ {n:8, group:'b', addr:'1239 Walton Ave',      cond:'Some Updates',    dom:16, list:235000, sell:234500, ppsf:224, beds:3, baths:'1',   tot:1047, abv:750,  bel:297,  lot:0.12, gar:'2',    lat:42.749352,  lng:-87.7959992, notes:'Good curb appeal, clean, not modern but nice and well cared for, alley enterance'},
+ {n:9, group:'b', addr:'2400 Rupert Blvd',     cond:'Some Updates',    dom:3,  list:225000, sell:235000, ppsf:221, beds:3, baths:'1',   tot:1064, abv:null, bel:null, lot:0.19, gar:'1',    lat:42.7276551, lng:-87.8109737, notes:'Updated exterior once awnings are removed, dated interior'},
+ {n:10,group:'b', addr:'2417 Dombrowski Blvd', cond:'Some Updates',    dom:2,  list:229900, sell:245000, ppsf:228, beds:3, baths:'1.5', tot:1074, abv:null, bel:null, lot:0.14, gar:'1',    lat:42.7291144, lng:-87.8114492, notes:'Updated exterior, interior very clean but outdated'},
+ {n:11,group:'b', addr:'1930 Saturn Ave',      cond:'Some Updates',    dom:2,  list:240000, sell:245000, ppsf:220, beds:3, baths:'2',   tot:1113, abv:null, bel:null, lot:0.16, gar:'1',    lat:42.7451605, lng:-87.8111957, notes:'Great curb appeal, updated exterior, needs paint & flooring, outdated kitchen, outdated LL finished space'},
+ {n:12,group:'b', addr:'2524 Loraine Ave',     cond:'Some Updates',    dom:91, list:275000, sell:260000, ppsf:274, beds:3, baths:'1.5', tot:949,  abv:949,  bel:null, lot:0.12, gar:'2.5',  lat:42.7521225, lng:-87.8110867, notes:'Updated exterior, some updates interior, dated kitchen'},
+ {n:13,group:'b', addr:'2221 Loraine Ave',     cond:'Some Updates',    dom:1,  list:225000, sell:230000, ppsf:234, beds:3, baths:'1',   tot:983,  abv:983,  bel:null, lot:0.15, gar:'2',    lat:42.749373,  lng:-87.8105193, notes:'No interior pics, vinyl siding, newer roof & furnace'},
+];
+const GRID_NS=[7,13,11,12,8,10];   // comps used in adjustment grid (nearest, all "some updates")
+const hwy32=[[42.7355,-87.7885],[42.7477,-87.7983],[42.7678,-87.8031],[42.7788,-87.8073],[42.7905,-87.8118]];
+
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COL={a:css('--red'),b:css('--green')};
+const usd=v=>'$'+Math.round(v).toLocaleString('en-US');
+const round1k=v=>Math.round(v/1000)*1000;
+const usd1k=v=>'$'+round1k(v).toLocaleString('en-US');
+function hav(la1,lo1,la2,lo2){const R=3958.7613,p=Math.PI/180;
+ const dla=(la2-la1)*p,dlo=(lo2-lo1)*p;
+ const a=Math.sin(dla/2)**2+Math.cos(la1*p)*Math.cos(la2*p)*Math.sin(dlo/2)**2;
+ return 2*R*Math.asin(Math.sqrt(a));}
+comps.forEach(c=>{c.dist=hav(subject.lat,subject.lng,c.lat,c.lng);
+  c.gla=c.abv?c.abv:c.tot; c.bg=c.bel?c.bel:0;
+  c.garN=c.gar==='None'?0:parseFloat(c.gar); c.bathN=parseFloat(c.baths);
+  c.condKind=c.cond.toLowerCase().includes('flip')?'flip':'upd';});
+
+function updateChip(){document.getElementById('subjchip').textContent=`Subject · ${subject.addr} · ${subject.tot} sqft · ${subject.beds}bd/${subject.bathN}ba · lot ${subject.lot.toFixed(2)} · ${subject.garN}-car`;}
+
+/* map-cluster valuation (all 13 + neighborhood) — recomputable */
+function wavgP(set,power){let n=0,d=0;set.forEach(c=>{const w=c.dist>0?1/Math.pow(c.dist,power):0;n+=w*c.ppsf;d+=w;});return n/d;}
+const simplePpsf=comps.reduce((s,c)=>s+c.ppsf,0)/comps.length;
+const hood=comps.filter(c=>[7,11,12,13].includes(c.n));
+const hoodSimple=hood.reduce((s,c)=>s+c.ppsf,0)/hood.length;
+let idw1,greenIdw1,hoodIdw,nearest;
+function recomputeAgg(){
+ comps.forEach(c=>c.dist=hav(subject.lat,subject.lng,c.lat,c.lng));
+ idw1=wavgP(comps,1); greenIdw1=wavgP(comps.filter(c=>c.group==='b'),1); hoodIdw=wavgP(hood,1);
+ nearest=[...comps].sort((a,b)=>a.dist-b.dist)[0];
+}
+recomputeAgg();
+
+/* ================= MAP ================= */
+const map=L.map('map',{zoomControl:true});
+L.control.scale({imperial:true,metric:false}).addTo(map);
+L.tileLayer('https://{s}.basemap.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'&copy; OpenStreetMap &copy; CARTO',maxZoom:19,subdomains:'abcd'}).addTo(map);
+const hwyLayer=L.layerGroup();
+L.polyline(hwy32,{color:'#f3c14b',weight:16,opacity:.55,lineCap:'round',lineJoin:'round'}).addTo(hwyLayer);
+L.polyline(hwy32,{color:css('--gold-deep'),weight:4.5,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(hwyLayer);
+L.marker(hwy32[2],{icon:L.divIcon({className:'hwy-shield',html:'<div class="shield">32<small>DOUGLAS</small></div>',iconSize:[44,30],iconAnchor:[22,15]}),interactive:false}).addTo(hwyLayer);
+hwyLayer.addTo(map);
+
+function pinIcon(num,group){const c=COL[group];
+ return L.divIcon({className:'pin',iconSize:[30,40],iconAnchor:[15,40],popupAnchor:[0,-37],
+  html:`<svg width="30" height="40" viewBox="0 0 30 40" xmlns="http://www.w3.org/2000/svg"><path d="M15 0C6.7 0 0 6.7 0 15c0 10.6 13.2 23.4 14.5 24.6.3.3.7.3 1 0C16.8 38.4 30 25.6 30 15 30 6.7 23.3 0 15 0z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="9" fill="#fff"/><text x="15" y="18.3" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="11" fill="${c}">${num}</text></svg>`});}
+function subjIcon(){const c=css('--navy');
+ return L.divIcon({className:'subj-pin',iconSize:[42,42],iconAnchor:[21,21],popupAnchor:[0,-20],
+  html:`<svg width="42" height="42" viewBox="0 0 42 42" xmlns="http://www.w3.org/2000/svg"><circle cx="21" cy="21" r="15" fill="${c}" stroke="#fff" stroke-width="3"/><path d="M21 12l8 7h-2.4v9h-4.4v-5.2h-2.4V28h-4.4v-9H13z" fill="#fff"/></svg>`});}
+function pop(c){const noneG=c.gar==='None',ig=GRID_NS.includes(c.n);
+ return `<div class="pop"><div class="pop-head ${c.group}"><div class="n">COMP #${c.n} · ${c.group==='a'?'RED GROUP':'GREEN GROUP'}${ig?' · IN GRID':''}</div><div class="a2">${c.addr}</div><div class="c2">${c.cond} · Racine, WI</div></div>
+ <div class="pop-body">
+ <div class="pop-row"><span class="k">Dist. from subject</span><span class="v dist">${c.dist.toFixed(2)} mi</span></div>
+ <div class="pop-row"><span class="k">List price</span><span class="v">${usd(c.list)}</span></div>
+ <div class="pop-row"><span class="k">Sell price</span><span class="v">${usd(c.sell)}</span></div>
+ <div class="pop-row"><span class="k">Price / sqft</span><span class="v">$${c.ppsf}</span></div>
+ <div class="pop-row"><span class="k">Days on market</span><span class="v">${c.dom}</span></div>
+ <div class="pop-row"><span class="k">Beds / Baths</span><span class="v">${c.beds} / ${c.baths}</span></div>
+ <div class="pop-row"><span class="k">Total fin. sqft</span><span class="v">${c.tot.toLocaleString()}</span></div>
+ <div class="pop-row"><span class="k">Fin. above grd</span><span class="v">${c.abv?c.abv.toLocaleString():'—'}</span></div>
+ <div class="pop-row"><span class="k">Fin. below grd exp</span><span class="v">${c.bel?c.bel.toLocaleString():'—'}</span></div>
+ <div class="pop-row"><span class="k">Lot size (acres)</span><span class="v">${c.lot.toFixed(2)}</span></div>
+ <div class="pop-row"><span class="k">Garage stalls</span><span class="v ${noneG?'none':''}">${c.gar}</span></div>
+ <div class="pop-note">${c.notes}</div></div></div>`;}
+function subjPop(){return `<div class="pop"><div class="pop-head s"><div class="n">SUBJECT PROPERTY</div><div class="a2">${subject.addr}</div><div class="c2">Racine, WI · valuation target</div></div>
+ <div class="pop-body">
+ <div class="pop-row"><span class="k">Beds / Baths</span><span class="v">${subject.beds} / ${subject.bathN}</span></div>
+ <div class="pop-row"><span class="k">Total fin. sqft</span><span class="v">${subject.tot.toLocaleString()}</span></div>
+ <div class="pop-row"><span class="k">Above-grade GLA</span><span class="v">${subject.gla.toLocaleString()}</span></div>
+ <div class="pop-row"><span class="k">Below-grade fin</span><span class="v">${subject.bg?subject.bg.toLocaleString():'—'}</span></div>
+ <div class="pop-row"><span class="k">Lot size (acres)</span><span class="v">${subject.lot.toFixed(2)}</span></div>
+ <div class="pop-row"><span class="k">Garage stalls</span><span class="v">${subject.garN}</span></div>
+ <div class="pop-note">Nearest comp: <b>${nearest.addr}</b> at ${nearest.dist.toFixed(2)} mi.</div></div></div>`;}
+
+const byNum={};
+comps.forEach(c=>{const m=L.marker([c.lat,c.lng],{icon:pinIcon(c.n,c.group)}).bindPopup(pop(c));m._group=c.group;m.addTo(map);byNum[c.n]=m;});
+const subjMarker=L.marker([subject.lat,subject.lng],{icon:subjIcon(),zIndexOffset:1000}).bindPopup(subjPop()).addTo(map);
+
+/* legend */
+const listEl=document.getElementById('list');
+function sb(lab,val,cls=''){return `<div class="stat"><span class="lab">${lab}</span><span class="val ${cls}">${val}</span></div>`;}
+function condClass(c){return c.toLowerCase().includes('flip')?'flip':'upd';}
+function cardHTML(c){const noneG=c.gar==='None',ig=GRID_NS.includes(c.n);
+ return `<div class="card ${c.group} ${ig?'ingrid':''}" data-n="${c.n}" data-g="${c.group}">
+ <div class="card-head"><span class="badge">${c.n}</span><div class="addr-wrap"><div class="addr"><span class="distpill">${c.dist.toFixed(2)} mi</span>${c.addr}</div><span class="cond ${condClass(c.cond)}">${c.cond}</span>${ig?'<span class="gridtag">IN ADJ. GRID</span>':''}</div></div>
+ <div class="prices"><div class="price"><span class="lab">List</span><span class="val">${usd(c.list)}</span></div><div class="price"><span class="lab">Sell</span><span class="val sell">${usd(c.sell)}</span></div><div class="price"><span class="lab">$/sqft</span><span class="ppsf">$${c.ppsf}</span></div></div>
+ <div class="stats">${sb('DOM',c.dom)}${sb('Beds',c.beds)}${sb('Baths',c.baths)}${sb('Lot ac',c.lot.toFixed(2))}${sb('Tot sqft',c.tot.toLocaleString())}${sb('Abv grd',c.abv?c.abv.toLocaleString():'—')}${sb('Bel grd',c.bel?c.bel.toLocaleString():'—')}${sb('Garage',c.gar,noneG?'none':'')}</div>
+ <div class="notes"><span class="lab">Notes</span>${c.notes}</div></div>`;}
+function valBox(){return `<div class="valbox"><h2>Subject Valuation <span class="sub">$/sqft method</span></h2><div class="vb-body">
+ <div class="subj-line">${subject.beds} bd / ${subject.bathN} ba · ${subject.tot} sqft · lot ${subject.lot.toFixed(2)} ac · ${subject.garN}-car · <b>nearest ${nearest.addr} (${nearest.dist.toFixed(2)} mi)</b></div>
+ <div class="valgrid">
+ <div class="valrow hero"><div class="meth">Distance-weighted (1/d)<small>all 13 comps</small></div><div class="fig">${usd1k(idw1*subject.tot)}<span class="ps">$${idw1.toFixed(0)}/sqft</span></div></div>
+ <div class="valrow"><div class="meth">Green-cluster weighted<small>8 nearby comps</small></div><div class="fig">${usd1k(greenIdw1*subject.tot)}<span class="ps">$${greenIdw1.toFixed(0)}/sqft</span></div></div>
+ <div class="valrow"><div class="meth">Simple average<small>unweighted, all 13</small></div><div class="fig">${usd1k(simplePpsf*subject.tot)}<span class="ps">$${simplePpsf.toFixed(0)}/sqft</span></div></div>
+ </div>
+ <div class="hoodbox"><div class="hood-h">Neighborhood Comps <span>#7 · 11 · 12 · 13</span></div><div class="valgrid">
+ <div class="valrow hero hood"><div class="meth">Distance-weighted (1/d)<small>4 immediate comps</small></div><div class="fig">${usd1k(hoodIdw*subject.tot)}<span class="ps">$${hoodIdw.toFixed(0)}/sqft</span></div></div>
+ <div class="valrow"><div class="meth">Simple average<small>4 immediate comps</small></div><div class="fig">${usd1k(hoodSimple*subject.tot)}<span class="ps">$${hoodSimple.toFixed(0)}/sqft</span></div></div>
+ </div><div class="hood-note">Tightest set around the subject (all &lt;0.5 mi). For line-item dollar adjustments, see the <b>Adjustment Grid</b> tab.</div></div>
+ <div class="vb-note">$/sqft method normalizes size linearly only. The Adjustment Grid tab adds marginal GLA, basement, garage, bath, lot &amp; condition adjustments. Straight-line distances.</div>
+ </div></div>`;}
+function renderList(){
+ let h=valBox();
+ h+='<div class="grouphdr a"><span class="bar"></span>Red pins · Comps 1–5</div>';
+ comps.filter(c=>c.group==='a').forEach(c=>h+=cardHTML(c));
+ h+='<div class="grouphdr b"><span class="bar"></span>Green pins · Comps 6–13</div>';
+ comps.filter(c=>c.group==='b').forEach(c=>h+=cardHTML(c));
+ listEl.innerHTML=h;
+ listEl.querySelectorAll('.card').forEach(card=>card.addEventListener('click',()=>{
+  const m=byNum[+card.dataset.n];if(!m)return;
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  reduce?map.setView(m.getLatLng(),16):map.flyTo(m.getLatLng(),16,{duration:.7});
+  m.openPopup();}));
+}
+function fitAll(){const b=L.latLngBounds(comps.map(c=>[c.lat,c.lng]));b.extend([subject.lat,subject.lng]);hwy32.forEach(p=>b.extend(p));map.fitBounds(b,{padding:[50,50]});}
+document.getElementById('fitBtn').addEventListener('click',fitAll);
+const mstate={a:true,b:true,s:true,hwy:true};
+document.querySelectorAll('.toggle').forEach(t=>t.addEventListener('click',()=>{
+ const g=t.dataset.g;mstate[g]=!mstate[g];t.classList.toggle('off',!mstate[g]);
+ if(g==='hwy'){mstate.hwy?hwyLayer.addTo(map):map.removeLayer(hwyLayer);return;}
+ if(g==='s'){mstate.s?subjMarker.addTo(map):map.removeLayer(subjMarker);return;}
+ Object.values(byNum).forEach(m=>{if(m._group===g){mstate[g]?m.addTo(map):map.removeLayer(m);}});
+ listEl.querySelectorAll('.card').forEach(c=>{if(c.dataset.g===g)c.classList.toggle('dim',!mstate[g]);});
+}));
+
+/* ================= ADJUSTMENT GRID ================= */
+const gridComps=GRID_NS.map(n=>comps.find(c=>c.n===n));
+const rateDefs=[
+ {k:'gla',label:'GLA / sqft',pre:'$',val:30,hint:'marginal',step:1},
+ {k:'bg',label:'Fin. bsmt / sqft',pre:'$',val:10,hint:'below-grade',step:1},
+ {k:'gar',label:'Garage / stall',pre:'$',val:3000,hint:'per stall',step:250},
+ {k:'bath',label:'Bath / half',pre:'$',val:2500,hint:'per 0.5 ba',step:250},
+ {k:'lot',label:'Lot / acre',pre:'$',val:22000,hint:'contrib.',step:1000},
+ {k:'cond',label:'Cond. premium',pre:'$',val:18000,hint:'reno vs updated',step:250},
+];
+const rates={};rateDefs.forEach(r=>rates[r.k]=r.val);
+let basis='asis';
+document.getElementById('rates').innerHTML=rateDefs.map(r=>`<div class="rate"><label>${r.label}</label>
+ <div class="in"><span class="pre">${r.pre}</span><input type="number" id="r_${r.k}" value="${r.val}" step="${r.step}"></div><span class="hint">${r.hint}</span></div>`).join('');
+rateDefs.forEach(r=>document.getElementById('r_'+r.k).addEventListener('input',e=>{rates[r.k]=parseFloat(e.target.value)||0;computeGrid();}));
+document.querySelectorAll('#basis button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('#basis button').forEach(x=>x.classList.remove('on'));b.classList.add('on');basis=b.dataset.b;
+ document.getElementById('r_cond').closest('.rate').style.opacity=basis==='arv'?1:0.45;computeGrid();}));
+function adjCell(v){if(Math.abs(v)<1)return `<td class="zero">—</td>`;
+ return `<td class="${v>0?'pos':'neg'}">${v>0?'+':'−'}$${Math.abs(Math.round(v)).toLocaleString()}</td>`;}
+function relDot(p){const c=p<10?'ok':(p<=18?'mid':'hi');return `<span class="rel ${c}"></span>`;}
+function computeGrid(){
+ const rows=gridComps.map(c=>{
+  const a_gla=(subject.gla-c.gla)*rates.gla, a_bg=(subject.bg-c.bg)*rates.bg,
+        a_gar=(subject.garN-c.garN)*rates.gar, a_bath=((subject.bathN-c.bathN)/0.5)*rates.bath,
+        a_lot=(subject.lot-c.lot)*rates.lot, a_cond=(basis==='arv'&&c.condKind==='upd')?rates.cond:0;
+  const net=a_gla+a_bg+a_gar+a_bath+a_lot+a_cond, adj=c.sell+net;
+  const gross=Math.abs(a_gla)+Math.abs(a_bg)+Math.abs(a_gar)+Math.abs(a_bath)+Math.abs(a_lot)+Math.abs(a_cond);
+  return {...c,a_gla,a_bg,a_gar,a_bath,a_lot,a_cond,net,adj,grossPct:100*gross/c.sell};});
+ let num=0,den=0;rows.forEach(r=>{const w=1/r.dist;num+=w*r.adj;den+=w;});
+ const wval=num/den, simple=rows.reduce((s,r)=>s+r.adj,0)/rows.length;
+ const lo=Math.min(...rows.map(r=>r.adj)),hi=Math.max(...rows.map(r=>r.adj));
+ document.getElementById('tbody').innerHTML=rows.map(r=>`<tr>
+  <td class="addr">#${r.n} ${r.addr}<span class="d">${r.dist.toFixed(2)} mi</span></td>
+  <td class="sale">${usd(r.sell)}</td>
+  ${adjCell(r.a_gla)}${adjCell(r.a_bg)}${adjCell(r.a_gar)}${adjCell(r.a_bath)}${adjCell(r.a_lot)}${adjCell(r.a_cond)}
+  <td class="net ${r.net>0?'pos':(r.net<0?'neg':'zero')}">${r.net>0?'+':(r.net<0?'−':'')}$${Math.abs(Math.round(r.net)).toLocaleString()}</td>
+  <td class="adj">${usd(r.adj)}</td>
+  <td>${r.grossPct.toFixed(1)}%${relDot(r.grossPct)}</td></tr>`).join('');
+ document.getElementById('footVal').textContent=usd(wval);
+ document.getElementById('heroWval').textContent=usd1k(wval);
+ document.getElementById('heroWppsf').textContent='$'+(wval/subject.gla).toFixed(0)+'/sqft · '+subject.gla+' sqft';
+ document.getElementById('heroSimple').textContent=usd1k(simple);
+ document.getElementById('heroSimplePpsf').textContent='$'+(simple/subject.gla).toFixed(0)+'/sqft';
+ document.getElementById('heroRange').textContent=usd1k(lo)+' – '+usd1k(hi);
+ document.getElementById('basisNote').innerHTML=basis==='asis'
+  ?'Subject valued in <b>current "some updates" condition</b> — matched to these comps, so no condition adjustment is applied.'
+  :'Subject valued <b>fully renovated</b>. Each "some updates" comp is treated as inferior, so the condition premium is <b>added</b> to every comp.';
+}
+document.getElementById('caveatList').innerHTML=[
+ '<b>Size is adjusted properly here.</b> GLA is adjusted on the <b>difference</b> in above-grade sqft at a marginal $30/sqft (not the ~$210 average $/sqft) — that\'s how the small-home premium is handled. Your 929 sqft is below the ~1,044 comp average, so larger comps take downward GLA adjustments.',
+ 'Finished basement is adjusted separately at a lower $/sqft — Shoop (140) and Walton (297) get docked since the subject has none.',
+ '<b>Default rates are market-typical estimates.</b> Edit garage, bath, lot, GLA, or condition above and everything recomputes live — calibrate to what you see paid in these blocks.',
+ '<b>As-Is vs ARV is the big swing.</b> The gap between the two bases is essentially your renovation value-add.',
+ '<b>Location outruns condition in this market.</b> The actual flips (Mead, 11th, N. Wisconsin) sold at $179–219/sqft in cheaper pockets — below these Shoop/Loraine comps. So ARV assumes a renovated home <i>at this location</i> earns the local $/sqft.',
+ '<b>2524 Loraine</b> is the highest sale and sat 91 days — likely above market. Low gross-adj % makes it look clean, but the stale DOM argues for down-weighting it.',
+ 'No date-of-sale/market-conditions adjustment (sale dates weren\'t provided).',
+].map(t=>`<li>${t}</li>`).join('');
+
+/* ================= RENTALS ================= */
+const rentals=[
+ {n:1,addr:'1715 Albert St',  rent:1597,beds:4,baths:'1.5',sqft:989, gar:'None',                  lat:42.737632, lng:-87.8023262, url:'https://www.zillow.com/homedetails/1715-Albert-St-Racine-WI-53404/145433094_zpid/'},
+ {n:2,addr:'1814 Lasalle St', rent:1350,beds:3,baths:'1',  sqft:845, gar:'1.5',                   lat:42.7438216,lng:-87.7919722, url:'https://www.realtor.com/rentals/details/1814-Lasalle-St_Racine_WI_53402_M78589-63838'},
+ {n:3,addr:'2408 Webster St', rent:1725,beds:3,baths:'1',  sqft:1104,gar:'Included — stalls unk', lat:42.6996126,lng:-87.8082195, url:'https://www.realtor.com/rentals/details/2408-Webster-St_Racine_WI_53403_M70066-14052'},
+ {n:4,addr:'4149 Lasalle St', rent:1700,beds:3,baths:'2',  sqft:1061,gar:'1.5',                   lat:42.7729615,lng:-87.7915105, url:'https://www.realtor.com/rentals/details/4149-Lasalle-St_Racine_WI_53402_M82060-31191'},
+ {n:5,addr:'1022 Goold St',   rent:2095,beds:3,baths:'1',  sqft:1381,gar:'2.5',                   lat:42.7479321,lng:-87.7929663, url:'https://www.realtor.com/rentals/details/1022-Goold-St_Racine_WI_53402_M85419-24874'},
+];
+rentals.forEach(r=>{r.ppsf=r.rent/r.sqft;r.dist=hav(subject.lat,subject.lng,r.lat,r.lng);});
+
+const rmap=L.map('rmap',{zoomControl:true});
+L.control.scale({imperial:true,metric:false}).addTo(rmap);
+L.tileLayer('https://{s}.basemap.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'&copy; OpenStreetMap &copy; CARTO',maxZoom:19,subdomains:'abcd'}).addTo(rmap);
+const rHwy=L.layerGroup();
+L.polyline(hwy32,{color:'#f3c14b',weight:16,opacity:.55,lineCap:'round',lineJoin:'round'}).addTo(rHwy);
+L.polyline(hwy32,{color:css('--gold-deep'),weight:4.5,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(rHwy);
+L.marker(hwy32[2],{icon:L.divIcon({className:'hwy-shield',html:'<div class="shield">32<small>DOUGLAS</small></div>',iconSize:[44,30],iconAnchor:[22,15]}),interactive:false}).addTo(rHwy);
+rHwy.addTo(rmap);
+function rPinIcon(num){const c=css('--rental');
+ return L.divIcon({className:'pin',iconSize:[30,40],iconAnchor:[15,40],popupAnchor:[0,-37],
+  html:`<svg width="30" height="40" viewBox="0 0 30 40" xmlns="http://www.w3.org/2000/svg"><path d="M15 0C6.7 0 0 6.7 0 15c0 10.6 13.2 23.4 14.5 24.6.3.3.7.3 1 0C16.8 38.4 30 25.6 30 15 30 6.7 23.3 0 15 0z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="9" fill="#fff"/><text x="15" y="18.3" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="11" fill="${c}">${num}</text></svg>`});}
+function rentPop(r){return `<div class="pop"><div class="pop-head" style="background:var(--rental)"><div class="n">RENTAL #${r.n}</div><div class="a2">${r.addr}</div><div class="c2">$${r.rent.toLocaleString()}/mo · ${r.dist!==undefined?r.dist.toFixed(2)+' mi from subject':''}</div></div>
+ <div class="pop-body">
+ <div class="pop-row"><span class="k">Rent</span><span class="v">$${r.rent.toLocaleString()}/mo</span></div>
+ <div class="pop-row"><span class="k">Beds / Baths</span><span class="v">${r.beds} / ${r.baths}</span></div>
+ <div class="pop-row"><span class="k">SqFt</span><span class="v">${r.sqft.toLocaleString()}</span></div>
+ <div class="pop-row"><span class="k">Rent / sqft</span><span class="v">$${r.ppsf.toFixed(2)}</span></div>
+ <div class="pop-row"><span class="k">Garage</span><span class="v">${r.gar}</span></div>
+ <div class="pop-note"><a href="${r.url}" target="_blank" rel="noopener" style="color:var(--rental);font-weight:600;">View listing ↗</a></div></div></div>`;}
+rentals.forEach(r=>{r._m=L.marker([r.lat,r.lng],{icon:rPinIcon(r.n)}).bindPopup(rentPop(r)).addTo(rmap);});
+const rSubjMarker=L.marker([subject.lat,subject.lng],{icon:subjIcon(),zIndexOffset:1000}).bindPopup(subjPop()).addTo(rmap);
+function fitRentals(){const b=L.latLngBounds(rentals.map(r=>[r.lat,r.lng]));b.extend([subject.lat,subject.lng]);rmap.fitBounds(b,{padding:[45,45]});}
+
+function renderRentals(){
+ const radius=parseFloat(document.getElementById('rRadius').value);
+ const lim=(isNaN(radius)||radius<=0)?Infinity:radius;
+ const incl=rentals.filter(r=>r.dist<=lim);
+ const avgRent=incl.length?incl.reduce((s,r)=>s+r.rent,0)/incl.length:0;
+ const avgPpsf=incl.length?incl.reduce((s,r)=>s+r.ppsf,0)/incl.length:0;
+ document.getElementById('rAvg').textContent=incl.length?'$'+Math.round(avgRent).toLocaleString()+'/mo':'—';
+ document.getElementById('rAvgSub').textContent=incl.length+' of '+rentals.length+' rentals included';
+ document.getElementById('rPpsf').textContent=incl.length?'$'+avgPpsf.toFixed(2):'—';
+ document.getElementById('rSubj').textContent=incl.length?'$'+Math.round(avgPpsf*subject.tot).toLocaleString()+'/mo':'—';
+ document.getElementById('rSubjSub').textContent='$'+avgPpsf.toFixed(2)+'/sqft × '+subject.tot+' sqft';
+ document.getElementById('rCount').textContent=incl.length+' within '+(lim===Infinity?'∞':lim)+' mi';
+ document.getElementById('rFoot').textContent=incl.length?'$'+Math.round(avgRent).toLocaleString()+'/mo':'—';
+ document.getElementById('rtbody').innerHTML=[...rentals].sort((a,b)=>a.dist-b.dist).map(r=>{
+  const inc=r.dist<=lim;
+  return `<tr class="${inc?'':'excluded'}">
+   <td class="addr">#${r.n} ${r.addr}</td>
+   <td class="sale">$${r.rent.toLocaleString()}</td>
+   <td>${r.beds}</td><td>${r.baths}</td><td>${r.sqft.toLocaleString()}</td>
+   <td>$${r.ppsf.toFixed(2)}</td><td>${r.gar}</td>
+   <td style="color:var(--rental);font-weight:600;">${r.dist.toFixed(2)} mi</td>
+   <td class="rentlink"><a href="${r.url}" target="_blank" rel="noopener">listing ↗</a></td></tr>`;
+ }).join('');
+ rentals.forEach(r=>{if(r._m){r._m.setOpacity(r.dist<=lim?1:0.4);r._m.setPopupContent(rentPop(r));}});
+}
+document.getElementById('rRadius').addEventListener('input',renderRentals);
+
+
+const subjFieldDefs=[
+ {k:'addr',label:'Address',type:'text'},
+ {k:'lat',label:'Latitude',type:'number',step:0.0001},
+ {k:'lng',label:'Longitude',type:'number',step:0.0001},
+ {k:'tot',label:'Total fin sqft',type:'number',step:1},
+ {k:'gla',label:'Above-grade GLA',type:'number',step:1},
+ {k:'bg',label:'Below-grade fin',type:'number',step:1},
+ {k:'beds',label:'Beds',type:'number',step:1},
+ {k:'bathN',label:'Baths',type:'number',step:0.5},
+ {k:'lot',label:'Lot (acres)',type:'number',step:0.01},
+ {k:'garN',label:'Garage stalls',type:'number',step:0.5},
+];
+document.getElementById('subjFields').innerHTML=subjFieldDefs.map(f=>`<div class="se-f"${f.k==='addr'?' style="grid-column:1 / -1"':''}>
+ <label>${f.label}</label><input id="s_${f.k}" type="${f.type}" ${f.step?`step="${f.step}"`:''} value="${subject[f.k]}"></div>`).join('');
+subjFieldDefs.forEach(f=>document.getElementById('s_'+f.k).addEventListener('input',e=>{
+ subject[f.k]=f.type==='number'?(parseFloat(e.target.value)||0):e.target.value;
+ recomputeAll();}));
+document.getElementById('recenterBtn').addEventListener('click',fitAll);
+
+/* ================= RECOMPUTE EVERYTHING ================= */
+function recomputeAll(){
+ recomputeAgg();
+ rentals.forEach(r=>r.dist=hav(subject.lat,subject.lng,r.lat,r.lng));
+ renderList();
+ subjMarker.setLatLng([subject.lat,subject.lng]);
+ subjMarker.setPopupContent(subjPop());
+ rSubjMarker.setLatLng([subject.lat,subject.lng]);
+ rSubjMarker.setPopupContent(subjPop());
+ updateChip();
+ computeGrid();
+ renderRentals();
+}
+recomputeAll();
+fitAll();
+
+/* ================= TAB SWITCHING ================= */
+let rFitted=false;
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('#tabs button').forEach(x=>{x.classList.remove('on');x.classList.remove('rental-on');});
+ b.classList.add('on');
+ const v=b.dataset.v;
+ if(v==='rentals')b.classList.add('rental-on');
+ document.getElementById('view-map').classList.toggle('active',v==='map');
+ document.getElementById('view-grid').classList.toggle('active',v==='grid');
+ document.getElementById('view-rentals').classList.toggle('active',v==='rentals');
+ if(v==='map'){setTimeout(()=>map.invalidateSize(),60);}
+ if(v==='rentals'){setTimeout(()=>{rmap.invalidateSize();if(!rFitted){fitRentals();rFitted=true;}},60);}
+}));
+</script>
+</body>
+</html>
